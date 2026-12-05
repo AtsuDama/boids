@@ -29,3 +29,6 @@ Open `index.html` directly in any modern web browser. No build steps or local se
 ## Acknowledgments
 
 This project was created with the support of **Google Gemini**.
+
+## Screenshots
+![image](img/screenshot_01.png)
