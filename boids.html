@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CYBER // BOIDS — 3D GLSL Flocking Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #03040a;
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.85);
+      border: 1.5px solid #ffffff;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      background: #67e8f9;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.85);
+      border: 1.5px solid #ffffff;
+      cursor: pointer;
+    }
+
+    /* Custom Scrollbar for Control Panel */
+    .cyber-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .cyber-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.2);
+    }
+    .cyber-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Glassmorphism HUD */
+    .hud-glass {
+      background: rgba(7, 10, 22, 0.68);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-btn {
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Subtle scanline vignette overlay */
+    .vignette-overlay {
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 58%, rgba(2, 3, 10, 0.72) 100%);
+    }
+  </style>
+</head>
+<body>
+  <!-- WebGL Canvas Container -->
+  <div id="canvas-container" class="fixed inset-0 w-full h-full"></div>
+  <div class="vignette-overlay fixed inset-0 z-10"></div>
+
+  <!-- Top-Left Minimal Creative Coding Telemetry & Title -->
+  <header class="fixed top-4 left-4 sm:top-6 sm:left-6 z-20 pointer-events-none flex flex-col gap-1.5">
+    <div class="flex items-center gap-2.5">
+      <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee] animate-pulse"></span>
+      <h1 class="text-sm sm:text-base font-semibold tracking-[0.22em] text-slate-100 uppercase">
+        AETHER<span class="text-cyan-400">//</span>SWARM
+      </h1>
+      <span class="hidden sm:inline-block text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300">
+        GLSL v2.4
+      </span>
+    </div>
+    <p class="text-[11px] font-mono-tech text-slate-400/90 tracking-wider">
+      3D INSTANCED REYNOLDS FLOCKING &amp; VOLUMETRIC SHADERS
+    </p>
+    <!-- Telemetry Pill -->
+    <div class="mt-1 inline-flex items-center gap-3 px-3 py-1 rounded-full hud-glass w-fit text-[11px] font-mono-tech text-slate-300">
+      <div class="flex items-center gap-1.5">
+        <span class="text-slate-500">FPS</span>
+        <span id="hud-fps" class="text-cyan-300 font-semibold">60</span>
+      </div>
+      <span class="text-slate-700">|</span>
+      <div class="flex items-center gap-1.5">
+        <span class="text-slate-500">BOIDS</span>
+        <span id="hud-count" class="text-fuchsia-300 font-semibold">1,000</span>
+      </div>
+      <span class="text-slate-700">|</span>
+      <div class="flex items-center gap-1.5">
+        <span class="text-slate-500">FIELD</span>
+        <span id="hud-field-status" class="text-amber-300 font-semibold">ATTRACT</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bottom-Left Interaction Hint -->
+  <div id="interaction-hint" class="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 pointer-events-none hidden md:flex items-center gap-3 text-[11px] font-mono-tech text-slate-400/80 hud-glass px-3.5 py-2 rounded-xl">
+    <span><strong class="text-cyan-300">LMB DRAG</strong> Orbit</span>
+    <span class="text-slate-600">•</span>
+    <span><strong class="text-cyan-300">SCROLL</strong> Zoom</span>
+    <span class="text-slate-600">•</span>
+    <span><strong class="text-fuchsia-300">CURSOR</strong> 3D Force Field</span>
+  </div>
+
+  <!-- Collapsible Glassmorphism Control Panel (Top-Right) -->
+  <aside class="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 flex flex-col items-end max-w-[calc(100vw-2rem)]">
+    <!-- Toggle Button -->
+    <button id="toggle-hud-btn" aria-label="Toggle Control Panel"
+      class="hud-glass hud-btn flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-mono-tech tracking-wider text-cyan-300 hover:text-white hover:border-cyan-400/50 cursor-pointer">
+      <svg id="toggle-icon" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+      </svg>
+      <span id="toggle-label">CONTROLS</span>
+    </button>
+
+    <!-- Main Panel Body -->
+    <div id="hud-panel"
+      class="mt-2.5 w-[310px] sm:w-[335px] max-h-[calc(100vh-6rem)] overflow-y-auto cyber-scroll hud-glass rounded-2xl p-4 sm:p-5 transition-all duration-300 origin-top-right">
+      
+      <!-- Section: Geometric Form -->
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] font-mono-tech uppercase tracking-widest text-slate-400">Geometric Topology</span>
+          <span id="shape-badge" class="text-[10px] font-mono-tech text-cyan-300">DART</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5" id="shape-selector">
+          <button data-shape="dart" class="shape-btn hud-btn py-2 px-2 rounded-lg text-[11px] font-medium border border-cyan-400/60 bg-cyan-500/20 text-cyan-200 cursor-pointer">
+            Cyber Dart
+          </button>
+          <button data-shape="octahedron" class="shape-btn hud-btn py-2 px-2 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer">
+            Octahedron
+          </button>
+          <button data-shape="delta" class="shape-btn hud-btn py-2 px-2 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer">
+            Delta Wing
+          </button>
+        </div>
+      </div>
+
+      <!-- Section: Shader Palette -->
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[10px] font-mono-tech uppercase tracking-widest text-slate-400">Spectral Shader</span>
+          <span id="palette-badge" class="text-[10px] font-mono-tech text-fuchsia-300">CYBERPUNK</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5" id="palette-selector">
+          <button data-palette="cyberpunk" class="palette-btn hud-btn flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-cyan-400/60 bg-cyan-500/15 text-slate-100 cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-cyan-400 via-fuchsia-500 to-amber-300 shrink-0"></span>
+            Cyberpunk Neon
+          </button>
+          <button data-palette="synthwave" class="palette-btn hud-btn flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-indigo-500 via-rose-500 to-amber-400 shrink-0"></span>
+            Synthwave Sunset
+          </button>
+          <button data-palette="matrix" class="palette-btn hud-btn flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-emerald-600 via-teal-400 to-lime-300 shrink-0"></span>
+            Matrix Emerald
+          </button>
+          <button data-palette="solar" class="palette-btn hud-btn flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-sky-300 via-violet-300 to-amber-200 shrink-0"></span>
+            Solar Ghost
+          </button>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="h-px bg-gradient-to-r from-transparent via-cyan-500/25 to-transparent my-3.5"></div>
+
+      <!-- Section: Swarm Dynamics Sliders -->
+      <div class="space-y-3 mb-4">
+        <span class="block text-[10px] font-mono-tech uppercase tracking-widest text-slate-400">Swarm &amp; Shader Parameters</span>
+
+        <!-- Boid Count -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">Swarm Density</span>
+            <span id="val-count" class="font-mono-tech text-cyan-300">1000</span>
+          </div>
+          <input id="ctrl-count" type="range" min="200" max="2400" step="50" value="1000" />
+        </div>
+
+        <!-- Separation -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">Separation Force</span>
+            <span id="val-sep" class="font-mono-tech text-cyan-300">1.65</span>
+          </div>
+          <input id="ctrl-sep" type="range" min="0.1" max="4.0" step="0.05" value="1.65" />
+        </div>
+
+        <!-- Alignment -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">Alignment Force</span>
+            <span id="val-ali" class="font-mono-tech text-cyan-300">1.25</span>
+          </div>
+          <input id="ctrl-ali" type="range" min="0.0" max="3.5" step="0.05" value="1.25" />
+        </div>
+
+        <!-- Cohesion -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">Cohesion Force</span>
+            <span id="val-coh" class="font-mono-tech text-cyan-300">1.10</span>
+          </div>
+          <input id="ctrl-coh" type="range" min="0.0" max="3.5" step="0.05" value="1.10" />
+        </div>
+
+        <!-- Max Speed -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">Max Velocity</span>
+            <span id="val-speed" class="font-mono-tech text-cyan-300">28.0</span>
+          </div>
+          <input id="ctrl-speed" type="range" min="8" max="60" step="1" value="28" />
+        </div>
+
+        <!-- Perception Radius -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">Perception Radius</span>
+            <span id="val-radius" class="font-mono-tech text-cyan-300">9.5</span>
+          </div>
+          <input id="ctrl-radius" type="range" min="3.0" max="20.0" step="0.5" value="9.5" />
+        </div>
+
+        <!-- Trail Length & Bloom Intensity -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300">Trail Ribbon</span>
+              <span id="val-trail" class="font-mono-tech text-fuchsia-300">100%</span>
+            </div>
+            <input id="ctrl-trail" type="range" min="0.0" max="1.5" step="0.05" value="1.0" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-300">Neon Glow</span>
+              <span id="val-bloom" class="font-mono-tech text-fuchsia-300">1.15</span>
+            </div>
+            <input id="ctrl-bloom" type="range" min="0.2" max="2.4" step="0.05" value="1.15" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="h-px bg-gradient-to-r from-transparent via-cyan-500/25 to-transparent my-3.5"></div>
+
+      <!-- Section: Pointer Force Field -->
+      <div class="mb-4">
+        <span class="block text-[10px] font-mono-tech uppercase tracking-widest text-slate-400 mb-2">3D Pointer Force Field</span>
+        <div class="grid grid-cols-3 gap-1.5" id="mouse-mode-selector">
+          <button data-mode="attract" class="mode-btn hud-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border border-cyan-400/60 bg-cyan-500/20 text-cyan-200 cursor-pointer">
+            Attract
+          </button>
+          <button data-mode="repel" class="mode-btn hud-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer">
+            Repel
+          </button>
+          <button data-mode="off" class="mode-btn hud-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer">
+            Off
+          </button>
+        </div>
+      </div>
+
+      <!-- Section: Camera & Actions -->
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btn-auto-orbit"
+          class="hud-btn flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-medium border border-cyan-400/50 bg-cyan-500/15 text-cyan-200 cursor-pointer">
+          <span id="orbit-dot" class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+          <span>Auto-Orbit</span>
+        </button>
+
+        <button id="btn-scatter"
+          class="hud-btn py-2 px-3 rounded-xl text-xs font-medium border border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-200 hover:bg-fuchsia-500/25 cursor-pointer"
+          title="Scatter Swarm Impulse">
+          Pulse
+        </button>
+
+        <button id="btn-reset"
+          class="hud-btn py-2 px-3 rounded-xl text-xs font-medium border border-slate-600/60 bg-slate-800/60 text-slate-300 hover:text-white hover:border-slate-400 cursor-pointer"
+          title="Reset Parameters & Camera">
+          Reset
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Three.js & Post-Processing via Reliable CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+  <script>
+    /**
+     * AETHER // SWARM — Creative Coding 3D GLSL Boids Simulation
+     * Features:
+     * - Spatial Hash Grid accelerated 3D Reynolds Flocking (Separation, Alignment, Cohesion + Vortex + Pointer Field)
+     * - Custom GLSL Fresnel + Velocity-Mapped Instanced Geometry Shaders
+     * - Dynamic Ribbon Energy Trails rendered in a single draw call with additive GLSL fading
+     * - Procedural Infinite Cyberspace Perspective Grid Shader, Holographic Containment Sphere & Volumetric Dust
+     * - UnrealBloomPass HDR Glow Post-Processing
+     */
+
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. CONFIGURATION & COLOR PALETTES
+      // ==========================================
+      const MAX_BOIDS = 2400;
+      const TRAIL_SEGMENTS = 14; // History points per boid for smooth ribbons
+      const WORLD_RADIUS = 46.0;
+
+      const PALETTES = {
+        cyberpunk: {
+          name: 'CYBERPUNK',
+          slow: new THREE.Color('#00f5d4'),     // Electric Cyan
+          mid: new THREE.Color('#9b5de5'),      // Neon Violet
+          fast: new THREE.Color('#ff007f'),     // Electric Magenta
+          highlight: new THREE.Color('#fee440'),// Cyber Gold
+          gridColor: new THREE.Color('#0ea5e9'),
+          fogColor: new THREE.Color('#03050d')
+        },
+        synthwave: {
+          name: 'SYNTHWAVE',
+          slow: new THREE.Color('#4361ee'),     // Deep Neon Indigo
+          mid: new THREE.Color('#f72585'),      // Hot Pink
+          fast: new THREE.Color('#ff9e00'),     // Sunset Amber
+          highlight: new THREE.Color('#fff3b0'),// Solar Cream
+          gridColor: new THREE.Color('#f72585'),
+          fogColor: new THREE.Color('#090312')
+        },
+        matrix: {
+          name: 'MATRIX',
+          slow: new THREE.Color('#064e3b'),     // Deep Emerald
+          mid: new THREE.Color('#10b981'),      // Cyber Jade
+          fast: new THREE.Color('#a3e635'),     // Acid Lime
+          highlight: new THREE.Color('#ecfccb'),// Phosphor White
+          gridColor: new THREE.Color('#10b981'),
+          fogColor: new THREE.Color('#020806')
+        },
+        solar: {
+          name: 'SOLAR GHOST',
+          slow: new THREE.Color('#38bdf8'),     // Ice Cyan
+          mid: new THREE.Color('#c084fc'),      // Astral Lavender
+          fast: new THREE.Color('#f8fafc'),     // Pure Starlight
+          highlight: new THREE.Color('#fde68a'),// Warm Halo
+          gridColor: new THREE.Color('#818cf8'),
+          fogColor: new THREE.Color('#04060e')
+        }
+      };
+
+      const state = {
+        boidCount: 1000,
+        separationWeight: 1.65,
+        alignmentWeight: 1.25,
+        cohesionWeight: 1.10,
+        maxSpeed: 28.0,
+        perceptionRadius: 9.5,
+        trailScale: 1.0,
+        bloomStrength: 1.15,
+        shape: 'dart',
+        palette: 'cyberpunk',
+        mouseMode: 'attract', // 'attract' | 'repel' | 'off'
+        autoOrbit: true,
+        hudOpen: true
+      };
+
+      // ==========================================
+      // 2. THREE.JS SCENE, CAMERA & POST-PROCESSING
+      // ==========================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = PALETTES.cyberpunk.fogColor.clone();
+      scene.fog = new THREE.FogExp2(PALETTES.cyberpunk.fogColor.getHex(), 0.0062);
+
+      const camera = new THREE.PerspectiveCamera(
+        52,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        500
+      );
+      camera.position.set(0, 26, 86);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        stencil: false
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      container.appendChild(renderer.domElement);
+
+      // OrbitControls
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.minDistance = 22;
+      controls.maxDistance = 175;
+      controls.autoRotate = state.autoOrbit;
+      controls.autoRotateSpeed = 0.65;
+
+      // Post-Processing Bloom Pipeline
+      const renderScene = new THREE.RenderPass(scene, camera);
+      const bloomPass = new THREE.UnrealBloomPass(
+        new THREE.Vector2(window.innerWidth, window.innerHeight),
+        state.bloomStrength, // strength
+        0.65,                // radius
+        0.18                 // threshold
+      );
+
+      const composer = new THREE.EffectComposer(renderer);
+      composer.addPass(renderScene);
+      composer.addPass(bloomPass);
+
+      // ==========================================
+      // 3. CYBERSPACE ENVIRONMENT (GRID, DUST, SPHERE)
+      // ==========================================
+
+      // 3A. Infinite Procedural Cyber-Grid Floor & Ceiling Shader
+      const cyberGridUniforms = {
+        uTime: { value: 0 },
+        uGridColor: { value: PALETTES.cyberpunk.gridColor.clone() },
+        uBgColor: { value: PALETTES.cyberpunk.fogColor.clone() }
+      };
+
+      const cyberGridMaterial = new THREE.ShaderMaterial({
+        uniforms: cyberGridUniforms,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 worldPos = modelMatrix * vec4(position, 1.0);
+            vWorldPos = worldPos.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uGridColor;
+          uniform vec3 uBgColor;
+          varying vec3 vWorldPos;
+
+          float gridLine(vec2 coord, float scale, float thickness) {
+            vec2 grid = abs(fract(coord * scale - 0.5) - 0.5) / fwidth(coord * scale);
+            float line = min(grid.x, grid.y);
+            return 1.0 - min(line / thickness, 1.0);
+          }
+
+          void main() {
+            vec2 p = vWorldPos.xz;
+            // Subtle forward pulse scroll
+            vec2 scrolled = p + vec2(0.0, uTime * 2.5);
+
+            float minorGrid = gridLine(scrolled, 0.25, 1.0) * 0.22;
+            float majorGrid = gridLine(scrolled, 0.05, 1.4) * 0.55;
+
+            // Radial pulse ring expanding across cyberspace
+            float distFromCenter = length(p);
+            float pulseRing = smoothstep(1.8, 0.0, abs(mod(distFromCenter - uTime * 14.0, 95.0) - 20.0));
+
+            // Distance attenuation into the void
+            float fade = exp(-distFromCenter * 0.013);
+            float intensity = (minorGrid + majorGrid + pulseRing * majorGrid * 1.4) * fade;
+
+            vec3 finalColor = mix(uGridColor, vec3(1.0), pulseRing * 0.35);
+            gl_FragColor = vec4(finalColor, clamp(intensity, 0.0, 0.85));
+          }
+        `
+      });
+
+      const floorPlane = new THREE.Mesh(new THREE.PlaneGeometry(420, 420, 1, 1), cyberGridMaterial);
+      floorPlane.rotation.x = -Math.PI / 2;
+      floorPlane.position.y = -WORLD_RADIUS - 6.0;
+      scene.add(floorPlane);
+
+      const ceilingPlane = new THREE.Mesh(new THREE.PlaneGeometry(420, 420, 1, 1), cyberGridMaterial);
+      ceilingPlane.rotation.x = Math.PI / 2;
+      ceilingPlane.position.y = WORLD_RADIUS + 6.0;
+      scene.add(ceilingPlane);
+
+      // 3B. Subtle Holographic Containment Geodesic Wireframe
+      const sphereGeo = new THREE.IcosahedronGeometry(WORLD_RADIUS + 2.0, 2);
+      const sphereWire = new THREE.WireframeGeometry(sphereGeo);
+      const sphereMat = new THREE.LineBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.055,
+        blending: THREE.AdditiveBlending
+      });
+      const boundingCage = new THREE.LineSegments(sphereWire, sphereMat);
+      scene.add(boundingCage);
+
+      // 3C. Floating Digital Dust Particles (Custom GLSL Shader)
+      const dustCount = 750;
+      const dustGeo = new THREE.BufferGeometry();
+      const dustPositions = new Float32Array(dustCount * 3);
+      const dustPhases = new Float32Array(dustCount);
+
+      for (let i = 0; i < dustCount; i++) {
+        const r = 15 + Math.random() * 85;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        dustPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 95;
+        dustPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        dustPhases[i] = Math.random() * Math.PI * 2;
+      }
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+      dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhases, 1));
+
+      const dustUniforms = {
+        uTime: { value: 0 },
+        uColor: { value: PALETTES.cyberpunk.slow.clone() },
+        uPixelRatio: { value: renderer.getPixelRatio() }
+      };
+
+      const dustMaterial = new THREE.ShaderMaterial({
+        uniforms: dustUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          attribute float aPhase;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying float vAlpha;
+          void main() {
+            vec3 pos = position;
+            pos.y += sin(uTime * 0.45 + aPhase) * 2.2;
+            pos.x += cos(uTime * 0.32 + aPhase * 1.3) * 1.8;
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            gl_PointSize = clamp((140.0 / -mvPosition.z) * uPixelRatio, 1.0, 4.5);
+            vAlpha = 0.25 + 0.35 * sin(uTime * 1.4 + aPhase * 3.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          varying float vAlpha;
+          void main() {
+            vec2 cxy = 2.0 * gl_PointCoord - 1.0;
+            float r = dot(cxy, cxy);
+            if (r > 1.0) discard;
+            float glow = pow(1.0 - r, 2.2);
+            gl_FragColor = vec4(uColor, glow * vAlpha);
+          }
+        `
+      });
+      const dustPoints = new THREE.Points(dustGeo, dustMaterial);
+      scene.add(dustPoints);
+
+      // 3D. Interactive 3D Pointer Force-Field Cursor Indicator
+      const cursorGroup = new THREE.Group();
+      const cursorCoreGeo = new THREE.OctahedronGeometry(0.85, 0);
+      const cursorCoreMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending
+      });
+      const cursorCore = new THREE.Mesh(cursorCoreGeo, cursorCoreMat);
+      cursorGroup.add(cursorCore);
+
+      const cursorRingGeo = new THREE.RingGeometry(2.1, 2.35, 36);
+      const cursorRingMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.4,
+        blending: THREE.AdditiveBlending
+      });
+      const cursorRing = new THREE.Mesh(cursorRingGeo, cursorRingMat);
+      cursorGroup.add(cursorRing);
+      cursorGroup.visible = false;
+      scene.add(cursorGroup);
+
+      // ==========================================
+      // 4. GEOMETRIC BOID SHAPES & INSTANCED SHADERS
+      // ==========================================
+
+      /**
+       * Builds clean, sharp low-poly geometric forms oriented along +Z (forward)
+       * with flat vertex normals for crisp specular & Fresnel facet shading.
+       */
+      function createBoidGeometry(type) {
+        let geom;
+
+        if (type === 'octahedron') {
+          // Elongated Crystal Octahedron
+          const raw = new THREE.OctahedronGeometry(0.55, 0);
+          raw.scale(0.85, 0.65, 2.15);
+          geom = raw.toNonIndexed();
+        } else if (type === 'delta') {
+          // Sharp Delta-Wing Stealth Interceptor
+          const vertices = new Float32Array([
+            // Nose: (0, 0, 1.35), Tail Center: (0, 0, -0.75), Top Ridge: (0, 0.28, -0.55)
+            // Left Wingtip: (-1.15, -0.05, -0.95), Right Wingtip: (1.15, -0.05, -0.95), Belly: (0, -0.18, -0.55)
+
+            // Top Left Wing Facet
+            0, 0, 1.35,   -1.15, -0.05, -0.95,   0, 0.28, -0.55,
+            // Top Right Wing Facet
+            0, 0, 1.35,    0, 0.28, -0.55,       1.15, -0.05, -0.95,
+            // Bottom Left Facet
+            0, 0, 1.35,    0, -0.18, -0.55,     -1.15, -0.05, -0.95,
+            // Bottom Right Facet
+            0, 0, 1.35,    1.15, -0.05, -0.95,   0, -0.18, -0.55,
+            // Rear Left Engine Facet
+            0, 0.28, -0.55, -1.15, -0.05, -0.95, 0, -0.18, -0.55,
+            // Rear Right Engine Facet
+            0, 0.28, -0.55,  0, -0.18, -0.55,    1.15, -0.05, -0.95
+          ]);
+          geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+        } else {
+          // Default: Origami Cyber Dart (Faceted tetrahedral arrow with swept tail)
+          const vertices = new Float32Array([
+            // Nose: (0, 0, 1.45)
+            // Dorsal Spine: (0, 0.34, -0.65)
+            // Left Wing: (-0.82, -0.08, -0.92)
+            // Right Wing: (0.82, -0.08, -0.92)
+            // Tail Notch: (0, 0.02, -0.52)
+            // Ventral Keel: (0, -0.22, -0.58)
+
+            // Upper Left
+            0, 0, 1.45,   -0.82, -0.08, -0.92,   0, 0.34, -0.65,
+            // Upper Right
+            0, 0, 1.45,    0, 0.34, -0.65,       0.82, -0.08, -0.92,
+            // Lower Left
+            0, 0, 1.45,    0, -0.22, -0.58,     -0.82, -0.08, -0.92,
+            // Lower Right
+            0, 0, 1.45,    0.82, -0.08, -0.92,   0, -0.22, -0.58,
+            // Rear Upper Left
+            0, 0.34, -0.65, -0.82, -0.08, -0.92, 0, 0.02, -0.52,
+            // Rear Upper Right
+            0, 0.34, -0.65,  0, 0.02, -0.52,     0.82, -0.08, -0.92,
+            // Rear Lower Left
+            0, -0.22, -0.58, 0, 0.02, -0.52,    -0.82, -0.08, -0.92,
+            // Rear Lower Right
+            0, -0.22, -0.58, 0.82, -0.08, -0.92, 0, 0.02, -0.52
+          ]);
+          geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+        }
+
+        geom.computeVertexNormals();
+        return geom;
+      }
+
+      // Per-Instance Attributes for Custom GLSL Boid Shader
+      const instanceSpeedAttr = new THREE.InstancedBufferAttribute(new Float32Array(MAX_BOIDS), 1);
+      const instanceSeedAttr = new THREE.InstancedBufferAttribute(new Float32Array(MAX_BOIDS), 1);
+      instanceSpeedAttr.setUsage(THREE.DynamicDrawUsage);
+
+      const boidUniforms = {
+        uTime: { value: 0 },
+        uColorSlow: { value: PALETTES.cyberpunk.slow.clone() },
+        uColorMid: { value: PALETTES.cyberpunk.mid.clone() },
+        uColorFast: { value: PALETTES.cyberpunk.fast.clone() },
+        uColorHighlight: { value: PALETTES.cyberpunk.highlight.clone() }
+      };
+
+      const boidShaderMaterial = new THREE.ShaderMaterial({
+        uniforms: boidUniforms,
+        vertexShader: `
+          attribute float aSpeedNorm;
+          attribute float aSeed;
+
+          uniform float uTime;
+
+          varying vec3 vNormalWorld;
+          varying vec3 vViewDir;
+          varying vec3 vLocalPos;
+          varying float vSpeedNorm;
+          varying float vSeed;
+
+          void main() {
+            vSpeedNorm = clamp(aSpeedNorm, 0.0, 1.0);
+            vSeed = aSeed;
+            vLocalPos = position;
+
+            // Subtle energy wing-flex / pulse along local Z
+            vec3 transformed = position;
+            float flutter = sin(uTime * 11.0 + aSeed * 25.0) * 0.035 * (1.0 - smoothstep(-0.2, 1.2, position.z));
+            transformed.y += flutter * abs(position.x);
+
+            vec4 worldPosition = instanceMatrix * vec4(transformed, 1.0);
+            vNormalWorld = normalize(mat3(instanceMatrix) * normal);
+            vViewDir = normalize(cameraPosition - worldPosition.xyz);
+
+            gl_Position = projectionMatrix * viewMatrix * worldPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uColorSlow;
+          uniform vec3 uColorMid;
+          uniform vec3 uColorFast;
+          uniform vec3 uColorHighlight;
+
+          varying vec3 vNormalWorld;
+          varying vec3 vViewDir;
+          varying vec3 vLocalPos;
+          varying float vSpeedNorm;
+          varying float vSeed;
+
+          void main() {
+            vec3 N = normalize(vNormalWorld);
+            vec3 V = normalize(vViewDir);
+
+            // Dynamic 3-stop velocity color gradient + individual harmonic shift
+            float energy = clamp(vSpeedNorm + sin(vSeed * 6.283 + uTime * 1.2) * 0.09, 0.0, 1.0);
+            vec3 baseColor = mix(uColorSlow, uColorMid, smoothstep(0.0, 0.55, energy));
+            baseColor = mix(baseColor, uColorFast, smoothstep(0.45, 1.0, energy));
+
+            // Dual cyber directional lights
+            vec3 keyLightDir = normalize(vec3(0.45, 0.85, 0.35));
+            vec3 rimLightDir = normalize(vec3(-0.65, -0.5, -0.55));
+            float diffKey = max(dot(N, keyLightDir), 0.0);
+            float diffRim = max(dot(N, rimLightDir), 0.0);
+
+            // Sharp Fresnel edge glow on geometric facets
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.35);
+
+            // Nose-to-tail thruster luminescence
+            float noseGrad = smoothstep(-0.9, 1.35, vLocalPos.z);
+            float tailThruster = smoothstep(-0.35, -0.95, vLocalPos.z) * (0.55 + 0.45 * vSpeedNorm);
+
+            vec3 litColor = baseColor * (0.38 + diffKey * 0.72 + diffRim * 0.25);
+            vec3 fresnelGlow = mix(baseColor, uColorHighlight, 0.55) * fresnel * 1.45;
+            vec3 thrusterGlow = uColorHighlight * tailThruster * 0.95;
+
+            vec3 finalColor = litColor + fresnelGlow + thrusterGlow + (baseColor * noseGrad * 0.22);
+
+            gl_FragColor = vec4(finalColor, 1.0);
+          }
+        `
+      });
+
+      let boidGeometry = createBoidGeometry(state.shape);
+      boidGeometry.setAttribute('aSpeedNorm', instanceSpeedAttr);
+      boidGeometry.setAttribute('aSeed', instanceSeedAttr);
+
+      const boidMesh = new THREE.InstancedMesh(boidGeometry, boidShaderMaterial, MAX_BOIDS);
+      boidMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      boidMesh.count = state.boidCount;
+      boidMesh.frustumCulled = false;
+      scene.add(boidMesh);
+
+      function switchBoidGeometry(newShape) {
+        const nextGeom = createBoidGeometry(newShape);
+        nextGeom.setAttribute('aSpeedNorm', instanceSpeedAttr);
+        nextGeom.setAttribute('aSeed', instanceSeedAttr);
+        boidMesh.geometry.dispose();
+        boidMesh.geometry = nextGeom;
+      }
+
+      // ==========================================
+      // 5. ADDITIVE GLSL ENERGY TRAILS (RIBBONS)
+      // ==========================================
+      // Each boid has TRAIL_SEGMENTS vertices -> (TRAIL_SEGMENTS - 1) line segments
+      const segmentsPerBoid = TRAIL_SEGMENTS - 1;
+      const totalTrailVertices = MAX_BOIDS * segmentsPerBoid * 2;
+
+      const trailPositions = new Float32Array(totalTrailVertices * 3);
+      const trailProgress = new Float32Array(totalTrailVertices); // 0 = head, 1 = tail
+      const trailSpeeds = new Float32Array(totalTrailVertices);
+
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3).setUsage(THREE.DynamicDrawUsage));
+      trailGeo.setAttribute('aProgress', new THREE.BufferAttribute(trailProgress, 1));
+      trailGeo.setAttribute('aSpeedNorm', new THREE.BufferAttribute(trailSpeeds, 1).setUsage(THREE.DynamicDrawUsage));
+
+      const trailUniforms = {
+        uColorSlow: { value: PALETTES.cyberpunk.slow.clone() },
+        uColorMid: { value: PALETTES.cyberpunk.mid.clone() },
+        uColorFast: { value: PALETTES.cyberpunk.fast.clone() },
+        uTrailOpacity: { value: 0.58 }
+      };
+
+      const trailMaterial = new THREE.ShaderMaterial({
+        uniforms: trailUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          attribute float aProgress;
+          attribute float aSpeedNorm;
+
+          uniform vec3 uColorSlow;
+          uniform vec3 uColorMid;
+          uniform vec3 uColorFast;
+          uniform float uTrailOpacity;
+
+          varying vec4 vColor;
+
+          void main() {
+            float energy = clamp(aSpeedNorm, 0.0, 1.0);
+            vec3 col = mix(uColorSlow, uColorMid, smoothstep(0.0, 0.55, energy));
+            col = mix(col, uColorFast, smoothstep(0.45, 1.0, energy));
+
+            // Fade smoothly from head (0.0) to tail (1.0)
+            float alpha = pow(1.0 - aProgress, 2.1) * uTrailOpacity * (0.35 + 0.65 * energy);
+            vColor = vec4(col * (1.15 - aProgress * 0.4), alpha);
+
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec4 vColor;
+          void main() {
+            if (vColor.a <= 0.005) discard;
+            gl_FragColor = vColor;
+          }
+        `
+      });
+
+      const trailLines = new THREE.LineSegments(trailGeo, trailMaterial);
+      trailLines.frustumCulled = false;
+      scene.add(trailLines);
+
+      // ==========================================
+      // 6. BOID SIMULATION DATA & SPATIAL HASHING
+      // ==========================================
+      const posX = new Float32Array(MAX_BOIDS);
+      const posY = new Float32Array(MAX_BOIDS);
+      const posZ = new Float32Array(MAX_BOIDS);
+
+      const velX = new Float32Array(MAX_BOIDS);
+      const velY = new Float32Array(MAX_BOIDS);
+      const velZ = new Float32Array(MAX_BOIDS);
+
+      const accX = new Float32Array(MAX_BOIDS);
+      const accY = new Float32Array(MAX_BOIDS);
+      const accZ = new Float32Array(MAX_BOIDS);
+
+      const bankAngle = new Float32Array(MAX_BOIDS);
+
+      // Ring buffer storing trail history for each boid: [boidIdx * TRAIL_SEGMENTS * 3 + step * 3]
+      const historyPos = new Float32Array(MAX_BOIDS * TRAIL_SEGMENTS * 3);
+
+      function initBoids() {
+        for (let i = 0; i < MAX_BOIDS; i++) {
+          const r = 8.0 + Math.random() * (WORLD_RADIUS * 0.72);
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+
+          const x = r * Math.sin(phi) * Math.cos(theta);
+          const y = r * Math.sin(phi) * Math.sin(theta) * 0.7;
+          const z = r * Math.cos(phi);
+
+          posX[i] = x;
+          posY[i] = y;
+          posZ[i] = z;
+
+          // Initial tangential swirl velocity
+          const speed = state.maxSpeed * (0.55 + Math.random() * 0.45);
+          const vx = -z * 0.4 + (Math.random() - 0.5) * 8.0;
+          const vy = (Math.random() - 0.5) * 6.0;
+          const vz = x * 0.4 + (Math.random() - 0.5) * 8.0;
+          const vLen = Math.hypot(vx, vy, vz) || 1;
+
+          velX[i] = (vx / vLen) * speed;
+          velY[i] = (vy / vLen) * speed;
+          velZ[i] = (vz / vLen) * speed;
+
+          instanceSeedAttr.array[i] = Math.random();
+          instanceSpeedAttr.array[i] = 0.5;
+
+          // Fill trail history with initial position
+          const baseH = i * TRAIL_SEGMENTS * 3;
+          for (let s = 0; s < TRAIL_SEGMENTS; s++) {
+            historyPos[baseH + s * 3] = x;
+            historyPos[baseH + s * 3 + 1] = y;
+            historyPos[baseH + s * 3 + 2] = z;
+          }
+        }
+        instanceSeedAttr.needsUpdate = true;
+
+        // Precompute static trail progress attributes
+        let ptr = 0;
+        for (let i = 0; i < MAX_BOIDS; i++) {
+          for (let s = 0; s < segmentsPerBoid; s++) {
+            trailProgress[ptr++] = s / segmentsPerBoid;
+            trailProgress[ptr++] = (s + 1) / segmentsPerBoid;
+          }
+        }
+        trailGeo.attributes.aProgress.needsUpdate = true;
+      }
+
+      // Spatial Hash Table for O(N) average neighbor lookups
+      const HASH_TABLE_SIZE = 4096;
+      const cellHead = new Int32Array(HASH_TABLE_SIZE);
+      const cellNext = new Int32Array(MAX_BOIDS);
+
+      function hashCoords(cx, cy, cz) {
+        // Large primes spatial hash
+        return ((cx * 73856093) ^ (cy * 19349663) ^ (cz * 83492791)) & (HASH_TABLE_SIZE - 1);
+      }
+
+      // ==========================================
+      // 7. 3D POINTER RAYCASTING & FORCE FIELD
+      // ==========================================
+      const pointerNDC = new THREE.Vector2(999, 999);
+      const raycaster = new THREE.Raycaster();
+      const targetPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      const pointerWorldPos = new THREE.Vector3(0, 0, 0);
+      let pointerActive = false;
+
+      function updatePointer3D(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+        // Orient interaction plane facing the camera through origin
+        camera.getWorldDirection(targetPlane.normal);
+        targetPlane.normal.negate();
+        targetPlane.constant = 0;
+
+        raycaster.setFromCamera(pointerNDC, camera);
+        if (raycaster.ray.intersectPlane(targetPlane, pointerWorldPos)) {
+          pointerWorldPos.clampLength(0, WORLD_RADIUS * 0.92);
+          pointerActive = true;
+        }
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        updatePointer3D(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target === renderer.domElement) {
+          updatePointer3D(e.clientX, e.clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('pointerleave', () => {
+        pointerActive = false;
+      });
+
+      // ==========================================
+      // 8. SIMULATION PHYSICS & INSTANCE MATRICES
+      // ==========================================
+      const dummyObj = new THREE.Object3D();
+      const forwardVec = new THREE.Vector3();
+      const upVec = new THREE.Vector3(0, 1, 0);
+      const worldUp = new THREE.Vector3(0, 1, 0);
+      const rightVec = new THREE.Vector3();
+      const rotMatrix = new THREE.Matrix4();
+
+      function stepSimulation(dt, elapsedTime) {
+        const count = state.boidCount;
+        const radius = state.perceptionRadius;
+        const radiusSq = radius * radius;
+        const sepRadius = radius * 0.44;
+        const sepRadiusSq = sepRadius * sepRadius;
+
+        const maxSpeed = state.maxSpeed;
+        const minSpeed = maxSpeed * 0.38;
+        const maxForce = maxSpeed * 1.85;
+
+        const wSep = state.separationWeight;
+        const wAli = state.alignmentWeight;
+        const wCoh = state.cohesionWeight;
+
+        const cellSize = Math.max(radius, 3.0);
+        const invCellSize = 1.0 / cellSize;
+
+        // 1. Populate Spatial Hash Grid
+        cellHead.fill(-1);
+        for (let i = 0; i < count; i++) {
+          const cx = Math.floor(posX[i] * invCellSize);
+          const cy = Math.floor(posY[i] * invCellSize);
+          const cz = Math.floor(posZ[i] * invCellSize);
+          const h = hashCoords(cx, cy, cz);
+          cellNext[i] = cellHead[h];
+          cellHead[h] = i;
+        }
+
+        // 2. Evaluate Flocking Forces per Boid
+        for (let i = 0; i < count; i++) {
+          const px = posX[i];
+          const py = posY[i];
+          const pz = posZ[i];
+          const vx = velX[i];
+          const vy = velY[i];
+          const vz = velZ[i];
+
+          let sepX = 0, sepY = 0, sepZ = 0, sepCount = 0;
+          let aliX = 0, aliY = 0, aliZ = 0, aliCount = 0;
+          let cohX = 0, cohY = 0, cohZ = 0, cohCount = 0;
+
+          const baseCx = Math.floor(px * invCellSize);
+          const baseCy = Math.floor(py * invCellSize);
+          const baseCz = Math.floor(pz * invCellSize);
+
+          // Check 3x3x3 neighboring hash cells
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dz = -1; dz <= 1; dz++) {
+                const h = hashCoords(baseCx + dx, baseCy + dy, baseCz + dz);
+                let j = cellHead[h];
+                let checked = 0;
+
+                while (j !== -1 && checked < 36) {
+                  if (j !== i) {
+                    const ox = posX[j] - px;
+                    const oy = posY[j] - py;
+                    const oz = posZ[j] - pz;
+                    const dSq = ox * ox + oy * oy + oz * oz;
+
+                    if (dSq > 0.0001 && dSq < radiusSq) {
+                      // Alignment & Cohesion
+                      aliX += velX[j];
+                      aliY += velY[j];
+                      aliZ += velZ[j];
+                      aliCount++;
+
+                      cohX += posX[j];
+                      cohY += posY[j];
+                      cohZ += posZ[j];
+                      cohCount++;
+
+                      // Separation
+                      if (dSq < sepRadiusSq) {
+                        const invD = 1.0 / Math.sqrt(dSq);
+                        const weight = (sepRadius - (1.0 / invD)) * invD;
+                        sepX -= ox * weight;
+                        sepY -= oy * weight;
+                        sepZ -= oz * weight;
+                        sepCount++;
+                      }
+                      checked++;
+                    }
+                  }
+                  j = cellNext[j];
+                }
+              }
+            }
+          }
+
+          let fx = 0, fy = 0, fz = 0;
+
+          // Separation steering
+          if (sepCount > 0) {
+            const sLen = Math.hypot(sepX, sepY, sepZ);
+            if (sLen > 0.0001) {
+              fx += ((sepX / sLen) * maxSpeed - vx) * wSep;
+              fy += ((sepY / sLen) * maxSpeed - vy) * wSep;
+              fz += ((sepZ / sLen) * maxSpeed - vz) * wSep;
+            }
+          }
+
+          // Alignment steering
+          if (aliCount > 0) {
+            aliX /= aliCount;
+            aliY /= aliCount;
+            aliZ /= aliCount;
+            const aLen = Math.hypot(aliX, aliY, aliZ);
+            if (aLen > 0.0001) {
+              fx += ((aliX / aLen) * maxSpeed - vx) * wAli;
+              fy += ((aliY / aLen) * maxSpeed - vy) * wAli;
+              fz += ((aliZ / aLen) * maxSpeed - vz) * wAli;
+            }
+          }
+
+          // Cohesion steering
+          if (cohCount > 0) {
+            cohX = cohX / cohCount - px;
+            cohY = cohY / cohCount - py;
+            cohZ = cohZ / cohCount - pz;
+            const cLen = Math.hypot(cohX, cohY, cohZ);
+            if (cLen > 0.0001) {
+              fx += ((cohX / cLen) * maxSpeed - vx) * wCoh;
+              fy += ((cohY / cLen) * maxSpeed - vy) * wCoh;
+              fz += ((cohZ / cLen) * maxSpeed - vz) * wCoh;
+            }
+          }
+
+          // Subtle Cyber-Vortex Current (keeps swarm gracefully flowing in 3D space)
+          fx += -pz * 0.14;
+          fz += px * 0.14;
+          fy += Math.sin(elapsedTime * 0.8 + px * 0.05) * 1.4;
+
+          // Soft Spherical Containment Boundary
+          const distFromOrigin = Math.hypot(px, py, pz);
+          if (distFromOrigin > WORLD_RADIUS * 0.78) {
+            const over = (distFromOrigin - WORLD_RADIUS * 0.78) / (WORLD_RADIUS * 0.22);
+            const pull = over * over * maxForce * 1.65;
+            fx -= (px / distFromOrigin) * pull;
+            fy -= (py / distFromOrigin) * pull;
+            fz -= (pz / distFromOrigin) * pull;
+          }
+
+          // Interactive 3D Pointer Field (Attract or Repel)
+          if (pointerActive && state.mouseMode !== 'off') {
+            const dx = pointerWorldPos.x - px;
+            const dy = pointerWorldPos.y - py;
+            const dz = pointerWorldPos.z - pz;
+            const pDist = Math.hypot(dx, dy, dz);
+            const fieldRange = 28.0;
+
+            if (pDist < fieldRange && pDist > 0.1) {
+              const falloff = 1.0 - pDist / fieldRange;
+              const strength = falloff * maxForce * (state.mouseMode === 'attract' ? 2.8 : -4.2);
+              fx += (dx / pDist) * strength;
+              fy += (dy / pDist) * strength;
+              fz += (dz / pDist) * strength;
+            }
+          }
+
+          // Clamp acceleration
+          const fLen = Math.hypot(fx, fy, fz);
+          if (fLen > maxForce) {
+            const scale = maxForce / fLen;
+            fx *= scale;
+            fy *= scale;
+            fz *= scale;
+          }
+
+          accX[i] = fx;
+          accY[i] = fy;
+          accZ[i] = fz;
+        }
+
+        // 3. Integrate Positions, Update Instance Matrices & Ribbon Trails
+        const trailPosArr = trailGeo.attributes.position.array;
+        const trailSpdArr = trailGeo.attributes.aSpeedNorm.array;
+        const trailEnabled = state.trailScale > 0.02;
+
+        for (let i = 0; i < count; i++) {
+          let vx = velX[i] + accX[i] * dt;
+          let vy = velY[i] + accY[i] * dt;
+          let vz = velZ[i] + accZ[i] * dt;
+
+          let speed = Math.hypot(vx, vy, vz);
+          if (speed > maxSpeed) {
+            const s = maxSpeed / speed;
+            vx *= s; vy *= s; vz *= s;
+            speed = maxSpeed;
+          } else if (speed < minSpeed && speed > 0.0001) {
+            const s = minSpeed / speed;
+            vx *= s; vy *= s; vz *= s;
+            speed = minSpeed;
+          }
+
+          velX[i] = vx;
+          velY[i] = vy;
+          velZ[i] = vz;
+
+          const nx = posX[i] + vx * dt;
+          const ny = posY[i] + vy * dt;
+          const nz = posZ[i] + vz * dt;
+
+          posX[i] = nx;
+          posY[i] = ny;
+          posZ[i] = nz;
+
+          // Normalized speed [0..1] for GLSL shader color mapping
+          const speedNorm = Math.min(Math.max((speed - minSpeed) / Math.max(maxSpeed - minSpeed, 0.1), 0), 1);
+          instanceSpeedAttr.array[i] = speedNorm;
+
+          // Compute orientation + aerodynamic banking roll on turns
+          forwardVec.set(vx, vy, vz).normalize();
+          rightVec.crossVectors(worldUp, forwardVec);
+          if (rightVec.lengthSq() < 0.0001) {
+            rightVec.set(1, 0, 0);
+          } else {
+            rightVec.normalize();
+          }
+
+          // Lateral acceleration determines roll bank angle
+          const lateralAcc = accX[i] * rightVec.x + accY[i] * rightVec.y + accZ[i] * rightVec.z;
+          const targetBank = Math.max(-1.15, Math.min(1.15, -lateralAcc * 0.032));
+          bankAngle[i] += (targetBank - bankAngle[i]) * Math.min(1.0, dt * 8.0);
+
+          upVec.crossVectors(forwardVec, rightVec).normalize();
+          // Apply roll rotation around forwardVec
+          if (Math.abs(bankAngle[i]) > 0.001) {
+            upVec.applyAxisAngle(forwardVec, bankAngle[i]);
+            rightVec.crossVectors(upVec, forwardVec).normalize();
+          }
+
+          rotMatrix.makeBasis(rightVec, upVec, forwardVec);
+          dummyObj.quaternion.setFromRotationMatrix(rotMatrix);
+          dummyObj.position.set(nx, ny, nz);
+
+          // Subtle scale boost at high velocity
+          const s = 0.85 + speedNorm * 0.28;
+          dummyObj.scale.set(s, s, s);
+          dummyObj.updateMatrix();
+          boidMesh.setMatrixAt(i, dummyObj.matrix);
+
+          // Shift and update ribbon trail vertices
+          const baseH = i * TRAIL_SEGMENTS * 3;
+          for (let sIdx = TRAIL_SEGMENTS - 1; sIdx > 0; sIdx--) {
+            const dst = baseH + sIdx * 3;
+            const src = baseH + (sIdx - 1) * 3;
+            // Interpolate history length by trailScale
+            historyPos[dst] = nx + (historyPos[src] - nx) * state.trailScale;
+            historyPos[dst + 1] = ny + (historyPos[src + 1] - ny) * state.trailScale;
+            historyPos[dst + 2] = nz + (historyPos[src + 2] - nz) * state.trailScale;
+          }
+          // Tail anchor slightly behind boid center
+          historyPos[baseH] = nx - forwardVec.x * 0.65;
+          historyPos[baseH + 1] = ny - forwardVec.y * 0.65;
+          historyPos[baseH + 2] = nz - forwardVec.z * 0.65;
+
+          if (trailEnabled) {
+            let vPtr = i * segmentsPerBoid * 2;
+            for (let seg = 0; seg < segmentsPerBoid; seg++) {
+              const p0 = baseH + seg * 3;
+              const p1 = baseH + (seg + 1) * 3;
+
+              const out0 = vPtr * 3;
+              trailPosArr[out0] = historyPos[p0];
+              trailPosArr[out0 + 1] = historyPos[p0 + 1];
+              trailPosArr[out0 + 2] = historyPos[p0 + 2];
+              trailSpdArr[vPtr] = speedNorm;
+
+              const out1 = (vPtr + 1) * 3;
+              trailPosArr[out1] = historyPos[p1];
+              trailPosArr[out1 + 1] = historyPos[p1 + 1];
+              trailPosArr[out1 + 2] = historyPos[p1 + 2];
+              trailSpdArr[vPtr + 1] = speedNorm;
+
+              vPtr += 2;
+            }
+          }
+        }
+
+        boidMesh.count = count;
+        boidMesh.instanceMatrix.needsUpdate = true;
+        instanceSpeedAttr.needsUpdate = true;
+
+        trailLines.visible = trailEnabled;
+        if (trailEnabled) {
+          trailGeo.setDrawRange(0, count * segmentsPerBoid * 2);
+          trailGeo.attributes.position.needsUpdate = true;
+          trailGeo.attributes.aSpeedNorm.needsUpdate = true;
+        }
+      }
+
+      // ==========================================
+      // 9. UI & INTERACTIVE CONTROL PANEL WIRING
+      // ==========================================
+      function applyPalette(key) {
+        const pal = PALETTES[key];
+        if (!pal) return;
+        state.palette = key;
+
+        boidUniforms.uColorSlow.value.copy(pal.slow);
+        boidUniforms.uColorMid.value.copy(pal.mid);
+        boidUniforms.uColorFast.value.copy(pal.fast);
+        boidUniforms.uColorHighlight.value.copy(pal.highlight);
+
+        trailUniforms.uColorSlow.value.copy(pal.slow);
+        trailUniforms.uColorMid.value.copy(pal.mid);
+        trailUniforms.uColorFast.value.copy(pal.fast);
+
+        cyberGridUniforms.uGridColor.value.copy(pal.gridColor);
+        cyberGridUniforms.uBgColor.value.copy(pal.fogColor);
+        dustUniforms.uColor.value.copy(pal.slow);
+        sphereMat.color.copy(pal.gridColor);
+
+        scene.background.copy(pal.fogColor);
+        scene.fog.color.copy(pal.fogColor);
+
+        document.getElementById('palette-badge').textContent = pal.name;
+      }
+
+      // HUD Collapse / Expand
+      const toggleHudBtn = document.getElementById('toggle-hud-btn');
+      const hudPanel = document.getElementById('hud-panel');
+      const toggleIcon = document.getElementById('toggle-icon');
+
+      toggleHudBtn.addEventListener('click', () => {
+        state.hudOpen = !state.hudOpen;
+        if (state.hudOpen) {
+          hudPanel.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
+          toggleIcon.style.transform = 'rotate(0deg)';
+        } else {
+          hudPanel.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+          toggleIcon.style.transform = 'rotate(90deg)';
+        }
+      });
+
+      // Shape Selector Buttons
+      document.querySelectorAll('.shape-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const shape = btn.dataset.shape;
+          state.shape = shape;
+          switchBoidGeometry(shape);
+          document.getElementById('shape-badge').textContent = shape.toUpperCase();
+
+          document.querySelectorAll('.shape-btn').forEach((b) => {
+            b.className = 'shape-btn hud-btn py-2 px-2 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer';
+          });
+          btn.className = 'shape-btn hud-btn py-2 px-2 rounded-lg text-[11px] font-medium border border-cyan-400/60 bg-cyan-500/20 text-cyan-200 cursor-pointer';
+        });
+      });
+
+      // Palette Selector Buttons
+      document.querySelectorAll('.palette-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const palKey = btn.dataset.palette;
+          applyPalette(palKey);
+
+          document.querySelectorAll('.palette-btn').forEach((b) => {
+            b.className = 'palette-btn hud-btn flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer';
+          });
+          btn.className = 'palette-btn hud-btn flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-[11px] font-medium border border-cyan-400/60 bg-cyan-500/15 text-slate-100 cursor-pointer';
+        });
+      });
+
+      // Sliders Binding
+      const bindSlider = (id, valId, key, formatter) => {
+        const el = document.getElementById(id);
+        const valEl = document.getElementById(valId);
+        el.addEventListener('input', () => {
+          const v = parseFloat(el.value);
+          state[key] = v;
+          valEl.textContent = formatter ? formatter(v) : v;
+          if (key === 'boidCount') {
+            document.getElementById('hud-count').textContent = v.toLocaleString();
+          } else if (key === 'bloomStrength') {
+            bloomPass.strength = v;
+          }
+        });
+      };
+
+      bindSlider('ctrl-count', 'val-count', 'boidCount', (v) => Math.round(v));
+      bindSlider('ctrl-sep', 'val-sep', 'separationWeight', (v) => v.toFixed(2));
+      bindSlider('ctrl-ali', 'val-ali', 'alignmentWeight', (v) => v.toFixed(2));
+      bindSlider('ctrl-coh', 'val-coh', 'cohesionWeight', (v) => v.toFixed(2));
+      bindSlider('ctrl-speed', 'val-speed', 'maxSpeed', (v) => v.toFixed(1));
+      bindSlider('ctrl-radius', 'val-radius', 'perceptionRadius', (v) => v.toFixed(1));
+      bindSlider('ctrl-trail', 'val-trail', 'trailScale', (v) => `${Math.round(v * 100)}%`);
+      bindSlider('ctrl-bloom', 'val-bloom', 'bloomStrength', (v) => v.toFixed(2));
+
+      // Mouse Interaction Mode Buttons
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.mode;
+          state.mouseMode = mode;
+          document.getElementById('hud-field-status').textContent = mode.toUpperCase();
+
+          cursorCoreMat.color.setHex(mode === 'repel' ? 0xf43f5e : 0x22d3ee);
+          cursorRingMat.color.setHex(mode === 'repel' ? 0xf43f5e : 0x22d3ee);
+
+          document.querySelectorAll('.mode-btn').forEach((b) => {
+            b.className = 'mode-btn hud-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border border-slate-700/70 bg-slate-900/50 text-slate-400 hover:text-slate-200 cursor-pointer';
+          });
+          btn.className = 'mode-btn hud-btn py-1.5 px-2 rounded-lg text-[11px] font-medium border border-cyan-400/60 bg-cyan-500/20 text-cyan-200 cursor-pointer';
+        });
+      });
+
+      // Auto-Orbit Toggle
+      const btnAutoOrbit = document.getElementById('btn-auto-orbit');
+      const orbitDot = document.getElementById('orbit-dot');
+      btnAutoOrbit.addEventListener('click', () => {
+        state.autoOrbit = !state.autoOrbit;
+        controls.autoRotate = state.autoOrbit;
+        if (state.autoOrbit) {
+          btnAutoOrbit.className = 'hud-btn flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-medium border border-cyan-400/50 bg-cyan-500/15 text-cyan-200 cursor-pointer';
+          orbitDot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+        } else {
+          btnAutoOrbit.className = 'hud-btn flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-medium border border-slate-700 bg-slate-900/60 text-slate-400 cursor-pointer';
+          orbitDot.className = 'w-2 h-2 rounded-full bg-slate-600';
+        }
+      });
+
+      // Scatter Pulse Button (Radial Energy Burst)
+      document.getElementById('btn-scatter').addEventListener('click', () => {
+        for (let i = 0; i < state.boidCount; i++) {
+          const d = Math.hypot(posX[i], posY[i], posZ[i]) || 1;
+          const burst = state.maxSpeed * 1.45;
+          velX[i] = (posX[i] / d) * burst + (Math.random() - 0.5) * 12;
+          velY[i] = (posY[i] / d) * burst + (Math.random() - 0.5) * 12;
+          velZ[i] = (posZ[i] / d) * burst + (Math.random() - 0.5) * 12;
+        }
+      });
+
+      // Reset Button
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        state.boidCount = 1000;
+        state.separationWeight = 1.65;
+        state.alignmentWeight = 1.25;
+        state.cohesionWeight = 1.10;
+        state.maxSpeed = 28.0;
+        state.perceptionRadius = 9.5;
+        state.trailScale = 1.0;
+        state.bloomStrength = 1.15;
+        state.autoOrbit = true;
+
+        document.getElementById('ctrl-count').value = 1000;
+        document.getElementById('val-count').textContent = '1000';
+        document.getElementById('hud-count').textContent = '1,000';
+
+        document.getElementById('ctrl-sep').value = 1.65;
+        document.getElementById('val-sep').textContent = '1.65';
+
+        document.getElementById('ctrl-ali').value = 1.25;
+        document.getElementById('val-ali').textContent = '1.25';
+
+        document.getElementById('ctrl-coh').value = 1.10;
+        document.getElementById('val-coh').textContent = '1.10';
+
+        document.getElementById('ctrl-speed').value = 28;
+        document.getElementById('val-speed').textContent = '28.0';
+
+        document.getElementById('ctrl-radius').value = 9.5;
+        document.getElementById('val-radius').textContent = '9.5';
+
+        document.getElementById('ctrl-trail').value = 1.0;
+        document.getElementById('val-trail').textContent = '100%';
+
+        document.getElementById('ctrl-bloom').value = 1.15;
+        document.getElementById('val-bloom').textContent = '1.15';
+        bloomPass.strength = 1.15;
+
+        controls.autoRotate = true;
+        camera.position.set(0, 26, 86);
+        controls.target.set(0, 0, 0);
+        initBoids();
+      });
+
+      // ==========================================
+      // 10. RESIZE & MAIN RENDER LOOP
+      // ==========================================
+      window.addEventListener('resize', () => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        composer.setSize(w, h);
+        bloomPass.setSize(w, h);
+        dustUniforms.uPixelRatio.value = renderer.getPixelRatio();
+      });
+
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsLastCheck = lastTime;
+      const hudFpsEl = document.getElementById('hud-fps');
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        const elapsed = now * 0.001;
+
+        // Update FPS counter every 500ms
+        fpsFrames++;
+        if (now - fpsLastCheck >= 500) {
+          const fps = Math.round((fpsFrames * 1000) / (now - fpsLastCheck));
+          hudFpsEl.textContent = fps;
+          fpsFrames = 0;
+          fpsLastCheck = now;
+        }
+
+        // Update Shader Uniforms
+        boidUniforms.uTime.value = elapsed;
+        cyberGridUniforms.uTime.value = elapsed;
+        dustUniforms.uTime.value = elapsed;
+
+        // Subtle rotation of geodesic cage
+        boundingCage.rotation.y = elapsed * 0.025;
+        boundingCage.rotation.x = Math.sin(elapsed * 0.04) * 0.08;
+
+        // Update 3D Cursor Hologram
+        if (pointerActive && state.mouseMode !== 'off') {
+          cursorGroup.visible = true;
+          cursorGroup.position.lerp(pointerWorldPos, 0.25);
+          cursorCore.rotation.y = elapsed * 2.5;
+          cursorCore.rotation.x = elapsed * 1.7;
+          cursorRing.lookAt(camera.position);
+          const pulse = 1.0 + Math.sin(elapsed * 6.0) * 0.14;
+          cursorRing.scale.set(pulse, pulse, 1);
+        } else {
+          cursorGroup.visible = false;
+        }
+
+        // Step Boid Flocking Simulation
+        stepSimulation(dt, elapsed);
+
+        // Update Camera & Render Bloom Composer
+        controls.update();
+        composer.render();
+      }
+
+      // Initialize & Start
+      window.onload = function () {
+        initBoids();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
